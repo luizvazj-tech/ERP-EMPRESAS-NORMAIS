@@ -5,7 +5,18 @@ const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const SC={},ACT={},CR={};
 let NAV={stack:[],cur:{name:'home',params:{}}},DIRTY=false;
-function toast(m,t){const d=document.createElement('div');d.className='tst '+(t||'');d.textContent=m;$('#toast').appendChild(d);setTimeout(()=>d.remove(),t==='err'?7000:3500);}
+const TST_ICO={ok:'✔',err:'✖',wrn:'⚠',info:'ℹ'};let TST_N=0;
+function toast(m,t){t=t==='warn'?'wrn':(t||'info');TST_N++;const box=$('#toast');const ult=box.lastElementChild;if(ult&&ult.dataset.m===m&&ult.dataset.t===t){ult.classList.remove('tst-rep');void ult.offsetWidth;ult.classList.add('tst-rep');clearTimeout(+ult.dataset.tm);ult.dataset.tm=setTimeout(()=>ult.remove(),t==='err'?7000:3500);return;}
+  const d=document.createElement('div');d.className='tst '+t;d.dataset.m=m;d.dataset.t=t;d.setAttribute('role',t==='err'?'alert':'status');
+  const i=document.createElement('span');i.className='tst-i';i.setAttribute('aria-hidden','true');i.textContent=TST_ICO[t]||'ℹ';const x=document.createElement('span');x.textContent=m;d.appendChild(i);d.appendChild(x);
+  d.title='Clique para fechar';d.onclick=()=>d.remove();box.appendChild(d);d.dataset.tm=setTimeout(()=>d.remove(),t==='err'?7000:t==='wrn'?5500:3500);}
+/* Retorno visual dos botões: realce do clique, estado "em andamento" e resultado (padrão PAF-1). */
+function btnBusy(el,on){if(!el||!el.isConnected)return;if(on){if(el.dataset.busy)return;el.dataset.busy='1';el._txt=el.innerHTML;el._dis=el.disabled;el.disabled=true;el.setAttribute('aria-busy','true');el.classList.add('busy');}else{if(!el.dataset.busy)return;delete el.dataset.busy;el.disabled=!!el._dis;el.removeAttribute('aria-busy');el.classList.remove('busy');}}
+function btnRotulo(el){return (el.getAttribute('aria-label')||el.textContent||'').replace(/\s+/g,' ').trim().slice(0,60);}
+function btnClick(el,e,fn){if(el.dataset.busy){e.preventDefault();return;}
+  el.classList.remove('pressed');void el.offsetWidth;el.classList.add('pressed');setTimeout(()=>el.classList&&el.classList.remove('pressed'),450);
+  const n0=TST_N;let r;try{r=fn(el,e);}catch(er){toast('Não foi possível concluir "'+btnRotulo(el)+'": '+(er&&er.message||er),'err');console.error(er);return;}
+  if(r&&typeof r.then==='function'){btnBusy(el,true);r.then(()=>{btnBusy(el,false);if(TST_N===n0)toast('Concluído: '+btnRotulo(el)+'.','ok');},er=>{btnBusy(el,false);toast('Falhou: '+btnRotulo(el)+' — '+(er&&er.message||er),'err');console.error(er);});}}
 function modal(html,o){o=o||{};$('#modal').innerHTML=`<div class="mbox ${o.wide?'wide':''}">${o.title?`<div class="row sp"><h2>${esc(o.title)}</h2><button class="btn sm" data-act="closeModal">Fechar ✕</button></div>`:''}${html}</div>`;$('#modal').classList.add('on');}
 function closeModal(){$('#modal').classList.remove('on');$('#modal').innerHTML='';}
 function modalConfirm(msg,yes,o){o=o||{};modal(`<h2>${esc(o.title||'Confirmar')}</h2><p>${msg}</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="closeModal">${o.no||'Cancelar'}</button><button class="btn pri" id="mcy">${o.yes||'Confirmar'}</button></div>`);$('#mcy').onclick=()=>{closeModal();yes();};}
@@ -44,7 +55,7 @@ function renderBar(sc){const acts=(sc.actions?sc.actions(NAV.cur.params):[])||[]
   $('#bar').innerHTML=`<button class="btn" data-act="back" title="Alt+V">◀ Voltar</button><button class="btn" data-act="home" title="Alt+I">⌂ Tela inicial</button><span class="sp"></span><span class="hint">Alt+V voltar · Alt+I início · Alt+S salvar · Alt+E enviar</span>`+
   acts.map(a=>`<button class="btn ${a.cls||''}" data-act="${a.act}" ${a.arg!=null?`data-arg="${esc(a.arg)}"`:''} ${a.key?`data-primary="${a.key}"`:''}>${a.label}</button>`).join('');}
 function render(){const sc=SC[NAV.cur.name];DIRTY=false;$('#main').innerHTML=sc.view(NAV.cur.params);renderBar(sc);renderSide();sc.mount&&sc.mount(NAV.cur.params);}
-document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;if(ACT[a]){e.preventDefault();ACT[a](el,e);}});
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;if(ACT[a]){e.preventDefault();btnClick(el,e,ACT[a]);}});
 document.addEventListener('input',e=>{if(e.target.closest('[data-form]'))DIRTY=true;});
 document.addEventListener('input',e=>{const el=e.target;if(el.dataset&&el.dataset.mask==='cnpj'){const p=el.selectionStart;el.value=el.value.toUpperCase();try{el.setSelectionRange(p,p)}catch(_){}}});
 document.addEventListener('focusout',e=>{const el=e.target;if(!el.dataset)return;const m=el.dataset.mask;if(m==='cpf')el.value=fmtCPF(el.value);else if(m==='cnpj')el.value=fmtCNPJ(el.value);else if(m==='cep')el.value=fmtCEP(el.value);if(el.dataset.t==='money'&&el.value!=='')el.value=brIn(num(el.value));});

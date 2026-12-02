@@ -28,3 +28,7 @@ Em `docs/juridico/` (Markdown e Word): minuta de licença e suporte, contrato de
 ## Desenvolvimento
 
 Edite os módulos em `src/` e rode `./build.sh` para regenerar `index.html`.
+
+## Retorno visual dos botões
+
+Todo botão com `data-act` passa pelo despachante central (`btnClick`, em `src/ui1.js`): realce no clique, estado "em andamento" (com bloqueio de duplo clique) para ações assíncronas, aviso de falha se a ação der erro e aviso de conclusão quando a ação não emitir o seu próprio. Os avisos (`toast`) têm quatro tipos (`ok`, `err`, `wrn`, `info`), com ícone e leitura por leitor de tela. Teste: `node tools/feedback_test.js` (requer `jsdom`).
